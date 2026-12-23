@@ -14,5 +14,7 @@ export type {
   FrontmatterValue,
   ParsedFrontmatter,
 } from './frontmatter';
+export { FRONTMATTER_REJECTED_KEY, rejectedRow } from './rejectedRow';
+export type { FrontmatterRejection, RejectedRow } from './rejectedRow';
 export { FRONTMATTER_PARITY_FIXTURE } from './frontmatterFixture';
 export type { FrontmatterCase } from './frontmatterFixture';

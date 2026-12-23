@@ -56,6 +56,12 @@ named. Two cases may have none: a value under a non-string key, and a value firs
 through an alias. A checker should fail
 on `error`; a viewer shows the entry without metadata.
 
+A scan that builds a metadata index writes `rejectedRow(error)` for such an entry, rather
+than leaving its row empty or out. The row holds one key, `FRONTMATTER_REJECTED_KEY`, with the
+error's kind, message and line. A `render: safe` in a rejected block can't be read, so
+whoever decides how to render the entry must treat this key as safe. Import the key; don't
+spell it.
+
 `FRONTMATTER_PARITY_FIXTURE` is the proof a consumer runs: one case per input shape, two
 of them real files, with expectations generated from `yaml.parse` itself
 (`scripts/gen-frontmatter-fixture.mjs`; `npm run check:fixture` re-checks them). Run every
