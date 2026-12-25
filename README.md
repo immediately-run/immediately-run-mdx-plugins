@@ -38,21 +38,22 @@ import { parseFrontmatter, FRONTMATTER_PARITY_FIXTURE } from '@immediately-run/m
 
 `parseFrontmatter(source)` is the one frontmatter parser every corpus reader shares: the
 host's metadata scan (the transpiler delegates to it, R3-1348), Grove's dispatch-mode
-scan, the docs corpus checker and kanban. It is a fence plus `yaml.parse` with no options
-(YAML 1.2, core schema), so `order: 20` is a number, `true` a boolean, lists of maps and
+scan, the docs corpus checker and kanban. It is a fence plus `yaml.parse` (YAML 1.2, core
+schema), so `order: 20` is a number, `true` a boolean, lists of maps and
 deep nesting read in full, and a date stays a string.
 
 It never throws. It returns `{ data, body, content, hadFrontmatter, error? }`. Three kinds
 of block give `data: {}` and an `error`:
 - `yaml`: not valid YAML.
 - `not-a-map`: a list, a scalar or a tagged value where the map should be.
-- `not-json`: the block holds a value JSON cannot carry. That is a `Date`, a byte array, a
+- `not-json`: the block holds a value JSON cannot carry. That is a `Date`, binary data, a
   `Set` or a `Map` from an explicit tag such as `!!timestamp` or `!!omap`, `Infinity` or
   `NaN` from `.inf` or `.nan`, or an alias cycle such as `a: &x [*x]`.
 
 The `error` has its kind and a one-line message, plus `yaml`'s error code when `yaml`
 raised one. It also has the line and column in the document wherever the node can be
-named. Two cases may have none: a value under a non-string key, and a value first reached
+named. A page gives the same `error` in Node and in a browser: `yaml` would decode `!!binary`
+differently in each, so its text is left as written. Two cases may have no position: a value under a non-string key, and a value first reached
 through an alias. A checker should fail
 on `error`; a viewer shows the entry without metadata.
 

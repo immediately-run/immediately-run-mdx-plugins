@@ -8,17 +8,17 @@
 // delegates to this one (R3-1348). This package is already the canon for the other half of
 // that agreement (the slug grammar, R3-277).
 //
-// WHAT IT IS. A fence and one `yaml.parse` call with no options — YAML 1.2, the core schema,
-// the defaults the host has always used. It replaced a hand-written subset reader (strings
-// only, one level of nesting, unknown lines ignored) that agreed with the host on 1,259 of
-// 2,880 real pages, and let `description: x (nav: top)` pass every check while the host
-// rejected it.
+// WHAT IT IS. A fence and one `yaml.parse` call — YAML 1.2, the core schema, the defaults the
+// host has always used, except that `!!binary` is not decoded (see OPTIONS). It replaced a
+// hand-written subset reader (strings only, one level of nesting, unknown lines ignored) that
+// agreed with the host on 1,259 of 2,880 real pages, and let `description: x (nav: top)` pass
+// every check while the host rejected it.
 //
 // WHAT IT KEEPS FROM THAT READER. It never throws. A corpus is a foreign author's tree read
 // at runtime, so a block that does not parse degrades to "an entry with no metadata", and
 // the reason is returned in `error` for a checker to report. `data` is then `{}`: a
 // half-read block is exactly the divergence this module exists to remove.
-import { parse, parseDocument } from 'yaml';
+import { parse, parseDocument, type ScalarTag } from 'yaml';
 
 /** A parsed frontmatter value: whatever YAML 1.2's core schema produces. */
 export type FrontmatterValue =
@@ -38,7 +38,7 @@ export interface FrontmatterError {
    * `yaml`: the block is not valid YAML. `not-a-map`: it parses, but to a list, a scalar or
    * a tagged value rather than a map. `not-json`: it parses to a map holding a value outside
    * {@link FrontmatterValue}, which a metadata envelope of JSON values cannot carry — a
-   * `Date`, byte array, `Set` or `Map` from an explicit tag (`!!timestamp`, `!!binary`,
+   * `Date`, binary data, a `Set` or a `Map` from an explicit tag (`!!timestamp`, `!!binary`,
    * `!!set`, `!!omap`), `Infinity` or `NaN` from `.inf` / `.nan`, or an alias cycle
    * (`a: &x [*x]`).
    */
@@ -94,6 +94,23 @@ const POSITION_SUFFIX = / at line \d+, column \d+:?$/;
 // The block starts on the line after the opening fence, so its line 1 is the file's line 2.
 const BLOCK_FIRST_LINE = 2;
 
+/** What `!!binary` gives: its text as written. As a key, it reads as that text. */
+class BinaryText {
+  constructor(private readonly text: string) {}
+  toString(): string {
+    return this.text;
+  }
+}
+
+// `yaml` decodes `!!binary` with `Buffer` in its Node build and with `atob` in its browser
+// build. One page then read differently in the CLI, which writes the message below into a
+// cached zip, and in the sandbox, which compares it with its own and distrusts the zip when
+// they differ (IR-266). The builds give different classes, only `atob` refuses text that is
+// not base64, and a binary key became two different keys. A binary value is rejected here in
+// any case, so it needs no decoding.
+const binaryTag: ScalarTag = { tag: 'tag:yaml.org,2002:binary', resolve: (text) => new BinaryText(text) };
+const OPTIONS = { customTags: [binaryTag] };
+
 function toError(e: unknown): FrontmatterError {
   const raw = e instanceof Error ? e.message : String(e);
   const err: FrontmatterError = {
@@ -131,6 +148,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 
 /** How a value reads in a message: `a list`, `a string`, `a Date`, … */
 function describe(value: unknown): string {
+  if (value instanceof BinaryText) return 'binary data';
   if (Array.isArray(value)) return 'a list';
   if (typeof value === 'object' && value !== null) return `a ${(value as object).constructor?.name ?? 'object'}`;
   return `a ${typeof value}`;
@@ -144,9 +162,9 @@ function formatPath(path: PathSegment[]): string {
 /**
  * The first value that is not a {@link FrontmatterValue}, with its key path, or null.
  *
- * `yaml` with no options returns plain objects, arrays and primitives for untagged YAML, and
- * three things that are not JSON:
- * - a `Date`, a byte array, a `Set` or a `Map`, when an explicit tag (`!!timestamp`, …) asks;
+ * `yaml` returns plain objects, arrays and primitives for untagged YAML, and three things that
+ * are not JSON:
+ * - a `Date`, a `BinaryText`, a `Set` or a `Map`, when an explicit tag (`!!timestamp`, …) asks;
  * - `Infinity` or `NaN`, from `.inf` / `.nan`;
  * - a CYCLE, when an alias refers to a node that contains it (`a: &x [*x]`).
  *
@@ -207,19 +225,19 @@ export function parseFrontmatter(input: string): FrontmatterParseResult {
 
   let parsed: unknown;
   try {
-    parsed = parse(yamlText);
+    parsed = parse(yamlText, OPTIONS);
   } catch (e) {
     result.error = toError(e);
     return result;
   }
   // A block holding only comments parses to null: frontmatter with no keys, like `---\n---`.
   if (parsed === null || parsed === undefined) return result;
-  // Positions below come from `parseDocument` — the same parser with no options, which just
+  // Positions below come from `parseDocument` — the same parser with the same options, which just
   // succeeded on this text through `parse` — and only on these error paths.
   if (!isPlainObject(parsed)) {
     // A list, a scalar, or a tagged value (a Date, a Set) where the map should be. Point at
     // the node itself: comments or blank lines may come before it.
-    const start = parseDocument(yamlText).contents?.range?.[0] ?? 0;
+    const start = parseDocument(yamlText, OPTIONS).contents?.range?.[0] ?? 0;
     result.error = {
       kind: 'not-a-map',
       message: `frontmatter must be a map of keys, not ${describe(parsed)}`,
@@ -236,7 +254,7 @@ export function parseFrontmatter(input: string): FrontmatterParseResult {
     // The node at that key path, when the document can name it. It may not: a non-string
     // key does not match its stringified form, and a path through an alias stops at the
     // Alias node, which `getIn` cannot descend.
-    const node = parseDocument(yamlText).getIn(nonJson.path, true) as { range?: [number, number, number] } | undefined;
+    const node = parseDocument(yamlText, OPTIONS).getIn(nonJson.path, true) as { range?: [number, number, number] } | undefined;
     if (node?.range) Object.assign(result.error, positionOf(yamlText, node.range[0]));
     return result;
   }

@@ -1,6 +1,6 @@
 {
   "name": "@immediately-run/mdx-plugins",
-  "version": "0.8.1",
+  "version": "0.8.2",
   "description": "immediately.run's in-house remark plugins for the MDX safe subset (admonitions §12, wiki-links §13, heading/section-id anchors §15), the slug grammar (textSlug/sectionId), and the one frontmatter parser every corpus reader shares (parseFrontmatter, YAML 1.2 via `yaml`, on the `/frontmatter` subpath). The SINGLE source of truth shared byte-for-byte between the transpiler's compiled path and the SDK's non-executable safe renderer (TRUST_MODES §5.1 / R3-213), so the two render paths can't drift. The plugins are pure mdast transforms; the only runtime dependency is `yaml`, imported only by the `/frontmatter` subpath, so the root stays dependency-free.",
   "license": "MIT",
   "repository": "github:immediately-run/immediately-run-mdx-plugins",
@@ -43,13 +43,14 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",
+    "esbuild": "^0.27.7",
     "eslint": "^9.18.0",
     "globals": "^15.14.0",
     "tsup": "^8.0.0",
+    "typedoc": "^0.27.0",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.20.0",
-    "unified": "11.0.5",
-    "typedoc": "^0.27.0"
+    "unified": "11.0.5"
   },
   "engines": {
     "node": ">=18"

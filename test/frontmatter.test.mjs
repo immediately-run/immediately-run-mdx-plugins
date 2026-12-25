@@ -59,11 +59,11 @@ test('a block that is not a map says so, and points at the node', () => {
 });
 
 test('a value outside the JSON set is an error naming its key path, never a Date or a Set in data', () => {
-  // Review 1-A-1: with no options, yaml honours explicit tags — `!!timestamp` builds a
-  // Date, `!!binary` a byte array, `!!set` a Set — none of which a FrontmatterValue is.
+  // Review 1-A-1: yaml honours explicit tags — `!!timestamp` builds a Date, `!!set` a Set —
+  // and none of what they build is a FrontmatterValue.
   for (const [src, path, what] of [
     ['---\npublished: !!timestamp 2026-01-01\n---\n', 'published', /Date/],
-    ['---\nmeta:\n  raw: !!binary aGVsbG8=\n---\n', 'meta.raw', /Uint8Array|Buffer/],
+    ['---\nmeta:\n  raw: !!binary aGVsbG8=\n---\n', 'meta.raw', /is binary data —/],
     ['---\ntags: [a, !!set {x, y}]\n---\n', 'tags[1]', /Set/],
   ]) {
     const r = parseFrontmatter(src);

@@ -156,6 +156,18 @@
     "block": "published: !!timestamp 2026-01-01\nraw: !!binary aGVsbG8="
   },
   {
+    "name": "binary-value",
+    "why": "yaml decodes `!!binary` to a Buffer in Node and to a Uint8Array in a browser: the error must not say which",
+    "source": "---\ntitle: T\nicon: !!binary aGVsbG8=\n---\nBody.\n",
+    "block": "title: T\nicon: !!binary aGVsbG8="
+  },
+  {
+    "name": "binary-not-base64",
+    "why": "only yaml's browser build refuses `!!binary` text that is not base64: every reader must call the page not-json",
+    "source": "---\nicon: !!binary \"not base64!\"\n---\nBody.\n",
+    "block": "icon: !!binary \"not base64!\""
+  },
+  {
     "name": "shared-alias",
     "why": "an alias used twice side by side resolves to the same value in both places — it is not a cycle",
     "source": "---\ndefaults: &d [a, b]\nfirst: *d\nsecond: *d\n---\nBody.\n",
