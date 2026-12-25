@@ -178,6 +178,16 @@
     "hadFrontmatter": true,
     "errorKind": "not-json"
   },
+  "binary-value": {
+    "data": {},
+    "hadFrontmatter": true,
+    "errorKind": "not-json"
+  },
+  "binary-not-base64": {
+    "data": {},
+    "hadFrontmatter": true,
+    "errorKind": "not-json"
+  },
   "shared-alias": {
     "data": {
       "defaults": [
